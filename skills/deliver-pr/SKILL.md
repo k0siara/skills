@@ -1,6 +1,6 @@
 ---
 name: deliver-pr
-description: "Use when the user hands over ONE task to deliver end to end: an issue-tracker ID or link or a written spec. Works in an isolated worktree through setup, research, plan, implementation, verification and independent pre-PR review, and finishes with a verified PR. Triggers: deliver-pr <task>, /deliver-pr <task>, go <task>, do <task> end to end, implement <task> and open a PR."
+description: "Use when the user hands over ONE task to deliver end to end: an issue-tracker ID or link or a written spec. Works in an isolated worktree through setup, research, plan, implementation and verification, opens a draft PR right after verification, then runs the independent review, pushes the fixes and marks the PR ready. Triggers: deliver-pr <task>, /deliver-pr <task>, go <task>, do <task> end to end, implement <task> and open a PR."
 ---
 
 # Deliver PR
@@ -45,7 +45,7 @@ Defaults when nothing says otherwise:
 
 ## Progress
 
-Open a todo list with the seven steps below. Keep at most one step `in_progress`. Post short updates as steps finish. Do not wait for approval of the research or the plan.
+Open a todo list with the eight steps below. Keep at most one step `in_progress`. Post short updates as steps finish. Do not wait for approval of the research or the plan.
 
 ## 1. Setup
 
@@ -109,30 +109,43 @@ Run the `verify-changes` skill on the worktree with the `task.md` path: in a sta
 
 Checks `verify-changes` deferred to CI are not gaps: the PR's verification section says they run in CI.
 
-## 6. Pre-PR review
+## 6. Draft PR
 
-1. Commit the changes locally following the repository's commit rules. Do not push.
-2. Run the `pr` skill to write the draft PR title and description to `pr-body.md` in the artifacts directory. The `pr` skill decides the format, language, repository template and content; never write the description in your own format. If the `pr` skill is not installed, stop and tell the user to install it with `npx skills@latest add k0siara/skills -g`.
-3. Run the `review-change` skill with the worktree, the base, `task.md`, `pr-body.md` and the `verify-changes` result: in a stage agent (see "Stage agents"). It runs the technical, architecture and simplification passes, reviews and does not edit.
-4. Handle every blocking finding by its handling class, and every follow-up as `author's call`:
+Publish the verified code as a draft PR now, so the user can read it while the review runs.
+
+1. Check the publication prerequisites the instructions define, such as a required tracker description. Anything that needs approval gets a proposal first.
+2. Commit the changes following the repository's commit rules.
+3. Run the `pr` skill to write the PR title and description to `pr-body.md` in the artifacts directory. The `pr` skill decides the format, language, repository template and content; never write the description in your own format. If the `pr` skill is not installed, stop and tell the user to install it with `npx skills@latest add k0siara/skills -g`.
+4. Push and create the PR **as a draft** with the `pr` skill and `pr-body.md` (base, labels, formatting before push as the instructions require). Request no reviewers yet: they come with the ready state in step 8. When the hosting service has no draft state, open the PR without reviewers and say in its body that the pre-PR review is still running.
+5. Read the PR back and verify its URL, draft state, head commit, base and branch. Post a short progress update with the URL.
+
+## 7. Pre-PR review
+
+When the instructions say to skip `review-change` for this change, skip this step, say so in the PR body and continue with step 8.
+
+1. Run the `review-change` skill with the worktree, the base, `task.md`, `pr-body.md` and the `verify-changes` result: in a stage agent (see "Stage agents"). It runs the technical, architecture and simplification passes, reviews and does not edit.
+2. Handle every blocking finding by its handling class, and every follow-up as `author's call`:
    - `fix`: fix it;
    - `out of scope`: do not fix; list it in the final report;
    - `justify or simplify`: add the justification to `pr-body.md`; without one, simplify the code to the existing pattern;
-   - `fix PR description`: fix `pr-body.md`; `tracker correction`: a tracker proposal in step 7;
+   - `fix PR description`: fix `pr-body.md`; `tracker correction`: a tracker proposal in step 8;
    - `author's call`: apply only when it stays in scope and its trade-off costs nothing the task needs, else list it in the final report;
    - `ask user`: stop and ask.
-5. Commit the fixes locally. If they changed code, build or config files, run step 5 again in a fresh stage agent, scoped to the fixes: pass the previous `verify.md` as its previous report, so it reruns only the checks the fixes can affect. Tell it to carry over the runtime proof (simulator, device or `verify-<app>` result) from that report, marked with the SHA it ran on, unless the fixes change the screen or flow files that proof exercised; rerun it only then. Format, lint, build and the tests of the affected modules run as before. Before the first push you may fold them into existing commits; after it, add new commits. Review the diff of the fixes yourself. Do not rerun the reviewers.
+3. Commit the fixes as new commits (the branch is published; never rewrite it). If they changed code, build or config files, run step 5 again in a fresh stage agent, scoped to the fixes: pass the previous `verify.md` as its previous report, so it reruns only the checks the fixes can affect. Tell it to carry over the runtime proof (simulator, device or `verify-<app>` result) from that report, marked with the SHA it ran on, unless the fixes change the screen or flow files that proof exercised; rerun it only then. Format, lint, build and the tests of the affected modules run as before. Review the diff of the fixes yourself. Do not rerun the reviewers.
+4. Push the fixes to the same branch.
+5. Comments people left on the draft meanwhile are input for the user, not tasks: do not apply or answer them; list them in the final report.
 
-## 7. Finish
+## 8. Ready for review
 
-1. Check the publication prerequisites the instructions define, such as a required tracker description. Anything that needs approval gets a proposal first.
-2. Push and create or update the PR as the instructions require (base, reviewers, labels, formatting before push) by running the `pr` skill with `pr-body.md` as its draft, refreshed from the final diff and the latest verification and review results. It publishes the title and body; they link the task and state the verification results, including one line on the pre-PR review: findings fixed and findings rejected. For a contract from another repository, the body links the provider's PR and states the merge and deployment order (provider first, backward compatible for released clients), and a comment on the provider's PR links back to this one.
-3. Read the PR back and verify its URL, head commit, base, branch, requested reviewers and the CI state available right now.
+1. Update the PR with the `pr` skill and `pr-body.md`, refreshed from the final diff and the latest verification and review results. The title and body link the task and state the verification results, including one line on the pre-PR review: findings fixed and findings rejected (or that the instructions skipped it). For a contract from another repository, the body links the provider's PR and states the merge and deployment order (provider first, backward compatible for released clients), and a comment on the provider's PR links back to this one.
+2. Mark the PR ready for review and request the reviewers the instructions require.
+3. Read the PR back and verify its URL, ready state, head commit, base, branch, requested reviewers and the CI state available right now. Do not wait for CI to finish.
 4. Delete the artifacts the instructions mark as temporary. Keep the worktree.
 5. Report to the user:
    - the PR URL;
    - verification: each check and its observed result, plus any `INCONCLUSIVE` gap;
-   - pre-PR review: findings fixed, findings rejected with the reason, issues outside the scope;
+   - pre-PR review: findings fixed, findings rejected with the reason, issues outside the scope, or that it was skipped;
+   - comments left on the draft, unanswered;
    - for approval: the proposed tracker status change and any proposed tracker corrections.
 6. Apply tracker changes only after explicit approval, without repeating the commit, push or PR.
 
